@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LAFORET Immobilier — Répartition des rendez-vous Dijon / Quetigny</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+  :root{
+    --lf-blue:#1e63d8;
+    --lf-blue-dark:#14407f;
+    --lf-blue-light:#e9f1fc;
+    --lf-yellow:#f5c518;
+    --lf-ink:#1f2d3d;
+    --lf-muted:#5b6b7a;
+    --dijon:#1e63d8;
+    --quetigny:#d97706;
+    --bg:#f4f7fb;
+    --card:#ffffff;
+    --line:#e2e8ef;
+    --shadow:0 1px 2px rgba(20,32,48,.04), 0 6px 20px rgba(20,32,48,.06);
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:var(--bg);
+    color:var(--lf-ink);
+    line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+  }
+
+  /* ---------- Header ---------- */
+  header.topbar{
+    background:linear-gradient(120deg,var(--lf-blue-dark),var(--lf-blue));
+    color:#fff;
+    padding:14px 20px;
+    display:flex;align-items:center;gap:14px;
+    box-shadow:0 2px 12px rgba(20,64,127,.18);
+    flex-wrap:wrap;
+  }
+  .brand{
+    display:flex;align-items:center;gap:10px;
+  }
+  .brand .logo{
+    height:44px;width:auto;display:block;
+    border-radius:6px;object-fit:contain;
+  }
+  .brand .titles h1{
+    margin:0;font-size:16px;font-weight:700;line-height:1.2;
+  }
+  .brand .titles p{margin:0;font-size:12px;opacity:.85}
+  .topbar .spacer{flex:1}
+  .topbar .tag{
+    font-size:11px;background:rgba(255,255,255,.14);
+    padding:4px 10px;border-radius:20px;border:1px solid rgba(255,255,255,.18);
+  }
+
+  /* ---------- Layout ---------- */
+  .wrap{
+    max-width:1320px;margin:0 auto;padding:18px;
+    display:grid;grid-template-columns:minmax(320px,440px) 1fr;gap:18px;
+  }
+  @media (max-width:980px){
+    .wrap{grid-template-columns:1fr}
+  }
+
+  .card{
+    background:var(--card);border:1px solid var(--line);
+    border-radius:var(--radius);box-shadow:var(--shadow);
+    padding:18px;
+  }
+  .card h2{
+    margin:0 0 12px;font-size:15px;font-weight:700;
+    color:var(--lf-blue-dark);
+    display:flex;align-items:center;gap:8px;
+  }
+  .card h2 .dot{width:8px;height:8px;border-radius:50%;background:var(--lf-blue);display:inline-block}
+
+  /* ---------- Form ---------- */
+  label.flab{
+    display:block;font-size:12px;font-weight:600;color:var(--lf-muted);
+    margin:12px 0 5px;
+  }
+  .field{position:relative}
+  input[type=text],input[type=datetime-local],select{
+    width:100%;padding:11px 12px;font-size:14px;
+    border:1.5px solid var(--line);border-radius:10px;
+    background:#fff;color:var(--lf-ink);
+    transition:border-color .15s, box-shadow .15s;
+    font-family:inherit;
+  }
+  input[type=text]:focus,select:focus{
+    outline:none;border-color:var(--lf-blue);
+    box-shadow:0 0 0 3px rgba(30,99,216,.12);
+  }
+  .input-row{display:flex;gap:8px}
+  .input-row input{flex:1}
+  .btn{
+    cursor:pointer;border:none;border-radius:10px;
+    font-weight:600;font-size:14px;padding:11px 18px;
+    transition:transform .05s, background .15s, opacity .15s;
+    font-family:inherit;
+  }
+  .btn:active{transform:translateY(1px)}
+  .btn-primary{background:var(--lf-blue);color:#fff}
+  .btn-primary:hover{background:var(--lf-blue-dark)}
+  .btn-ghost{background:var(--lf-blue-light);color:var(--lf-blue-dark)}
+  .btn-ghost:hover{background:#d6e6f8}
+  .btn:disabled{opacity:.55;cursor:not-allowed}
+
+  .mode-pills{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+  .mode-pills button{
+    flex:1;min-width:90px;
+    padding:9px 8px;border-radius:10px;border:1.5px solid var(--line);
+    background:#fff;cursor:pointer;font-size:13px;font-weight:600;
+    color:var(--lf-muted);font-family:inherit;
+    transition:all .15s;
+  }
+  .mode-pills button:hover{border-color:var(--lf-blue)}
+  .mode-pills button.active{
+    background:var(--lf-blue);color:#fff;border-color:var(--lf-blue);
+  }
+  .mode-pills button .ico{display:block;font-size:18px;line-height:1;margin-bottom:3px}
+
+  .hint{font-size:11px;color:var(--lf-muted);margin-top:6px}
+
+  /* ---------- Results ---------- */
+  .reco{
+    border-radius:12px;padding:14px 16px;margin-top:14px;
+    border:1.5px solid var(--line);
+  }
+  .reco.dijon{background:linear-gradient(180deg,#e9f1fc,#fff);border-color:#b9d3f0}
+  .reco.quetigny{background:linear-gradient(180deg,#fdf2e3,#fff);border-color:#f0d6a8}
+  .reco.tie{background:linear-gradient(180deg,#f0f0f0,#fff);border-color:#dcdcdc}
+  .reco.error{background:#fdecea;border-color:#f5c6c0}
+  .reco .label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--lf-muted)}
+  .reco .name{font-size:20px;font-weight:800;margin-top:2px}
+  .reco.dijon .name{color:var(--lf-blue-dark)}
+  .reco.quetigny .name{color:#a85d05}
+  .reco .why{font-size:12px;color:var(--lf-muted);margin-top:4px}
+
+  table.compare{width:100%;border-collapse:collapse;margin-top:10px;font-size:13px}
+  table.compare th,table.compare td{
+    text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);
+  }
+  table.compare th{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--lf-muted);font-weight:700}
+  table.compare td.num{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+  table.compare tr.best td{background:var(--lf-blue-light)}
+  table.compare tr.na td{color:#999}
+  table.compare .swatch{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
+  table.compare .modecell{font-weight:600}
+  table.compare .winner-badge{
+    font-size:10px;font-weight:700;padding:2px 6px;border-radius:8px;
+    background:var(--lf-blue);color:#fff;margin-left:6px;
+  }
+  table.compare .tbadge{
+    font-size:10px;font-weight:700;padding:2px 6px;border-radius:8px;
+    background:#fff7e6;color:#a85d05;margin-left:6px;border:1px solid #f0d6a8;
+    white-space:nowrap;
+  }
+  table.compare .tbadge.osrm{
+    background:var(--lf-blue-light);color:var(--lf-blue-dark);border-color:#b9d3f0;
+  }
+
+  .empty-state{
+    text-align:center;color:var(--lf-muted);font-size:13px;
+    padding:24px 12px;
+  }
+  .empty-state .big{font-size:34px;display:block;margin-bottom:6px;opacity:.5}
+
+  /* ---------- Map ---------- */
+  .map-card{padding:0;overflow:hidden;display:flex;flex-direction:column;min-height:520px}
+  .map-head{
+    padding:12px 16px;border-bottom:1px solid var(--line);
+    display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;
+  }
+  .map-head h2{margin:0}
+  .legend{display:flex;gap:14px;font-size:12px;color:var(--lf-muted);flex-wrap:wrap}
+  .legend span{display:inline-flex;align-items:center;gap:5px}
+  .legend i{width:11px;height:11px;border-radius:50%;display:inline-block}
+  #map{flex:1;min-height:420px;background:#eef2ef}
+
+  /* appointment popup */
+  .popup .ptitle{font-weight:700;font-size:14px;margin-bottom:4px;color:var(--lf-blue-dark)}
+  .popup .ptype{font-size:11px;color:var(--lf-muted);margin-bottom:6px}
+  .popup .prow{display:flex;justify-content:space-between;gap:14px;font-size:12px;padding:2px 0}
+  .popup .prow b{font-weight:600}
+  .popup .pwin{
+    margin-top:6px;padding:6px 8px;border-radius:6px;font-size:12px;font-weight:700;
+    background:var(--lf-blue-light);color:var(--lf-blue-dark);
+  }
+
+  /* agency popup */
+  .apop .aname{font-weight:700;color:var(--lf-blue-dark);font-size:14px}
+  .apop .aaddr{font-size:11px;color:var(--lf-muted);margin-top:2px}
+  .apop .amodes{margin-top:6px;display:flex;gap:5px;flex-wrap:wrap}
+  .apop .amodes span{font-size:11px;background:var(--lf-blue-light);color:var(--lf-blue-dark);padding:2px 7px;border-radius:8px}
+
+  /* history */
+  .hist{margin-top:14px}
+  .hist-item{
+    display:flex;justify-content:space-between;align-items:center;gap:8px;
+    padding:9px 10px;border:1px solid var(--line);border-radius:9px;margin-bottom:7px;
+    font-size:12px;cursor:pointer;transition:background .12s;
+  }
+  .hist-item:hover{background:var(--lf-blue-light)}
+  .hist-item .haddr{font-weight:600;color:var(--lf-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+  .hist-item .htag{font-size:10px;font-weight:700;padding:2px 7px;border-radius:8px;flex-shrink:0}
+  .hist-item .htag.dijon{background:#e9f1fc;color:var(--lf-blue-dark)}
+  .hist-item .htag.quetigny{background:#fdf2e3;color:#a85d05}
+  .hist-item .htag.tie{background:#f0f0f0;color:#555}
+  .hist-empty{font-size:12px;color:var(--lf-muted);text-align:center;padding:10px}
+
+  .spinner{
+    width:14px;height:14px;border:2px solid rgba(255,255,255,.4);
+    border-top-color:#fff;border-radius:50%;animation:sp 0.8s linear infinite;display:inline-block;
+    vertical-align:middle;margin-right:7px;
+  }
+  @keyframes sp{to{transform:rotate(360deg)}}
+
+  footer.appfoot{
+    max-width:1320px;margin:0 auto;padding:10px 18px 24px;
+    font-size:11px;color:var(--lf-muted);text-align:center;
+  }
+  footer.appfoot a{color:var(--lf-blue-dark);text-decoration:none}
+  .toast{
+    position:fixed;bottom:18px;left:50%;transform:translateX(-50%);
+    background:#1f2a24;color:#fff;padding:10px 16px;border-radius:10px;
+    font-size:13px;box-shadow:0 6px 20px rgba(0,0,0,.25);
+    opacity:0;pointer-events:none;transition:opacity .2s, transform .2s;z-index:2000;
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(-4px)}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <img class="logo" src="data:image/png;base64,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" alt="LAFORET Immobilier">
+    <div class="titles">
+      <h1>Répartition géographique des rendez-vous</h1>
+      <p>Agences de Dijon &amp; Quetigny</p>
+    </div>
+  </div>
+
+</header>
+
+<div class="wrap">
+
+  <!-- ============ Colonne gauche : formulaire + résultats ============ -->
+  <section>
+    <div class="card" id="formCard">
+      <h2><span class="dot"></span> Nouveau rendez-vous</h2>
+
+      <label class="flab" for="addr">Adresse du rendez-vous</label>
+      <div class="input-row">
+        <input type="text" id="addr" placeholder="Ex : 12 rue de la Liberté, Dijon" autocomplete="off">
+        <button class="btn btn-primary" id="goBtn">Analyser</button>
+      </div>
+      <div class="hint">Saisissez une adresse complète (rue, code postal, ville) pour une géolocalisation précise.</div>
+
+      <label class="flab" for="type">Type de rendez-vous</label>
+      <select id="type"></select>
+
+      <label class="flab" for="rdvTime">Heure du rendez-vous <span style="font-weight:400;color:var(--lf-muted)">(trafic)</span></label>
+      <input type="datetime-local" id="rdvTime">
+      <div class="hint">Laissez vide pour le trafic <b>en temps réel</b>. Renseignez l'heure pour estimer le trafic <b>prédit</b> à ce moment (heures de pointe, sortie de bureau…).</div>
+
+      <label class="flab">Mode de comparaison</label>
+      <div class="mode-pills" id="modePills">
+        <button data-mode="optimal" class="active"><span class="ico">⚡</span>Optimal</button>
+        <button data-mode="voiture"><span class="ico">🚗</span>Voiture</button>
+        <button data-mode="velo"><span class="ico">🚴</span>Vélo</button>
+        <button data-mode="pied"><span class="ico">🚶</span>À pied</button>
+      </div>
+      <div class="hint" id="modeHint">« Optimal » compare le mode le plus rapide disponible pour chaque agence.</div>
+    </div>
+
+    <div class="card" id="resultCard" style="margin-top:14px">
+      <h2><span class="dot"></span> Recommandation</h2>
+      <div id="resultBody">
+        <div class="empty-state">
+          <span class="big">📍</span>
+          Saisissez une adresse puis cliquez sur « Analyser »<br>
+          pour obtenir la répartition recommandée.
+        </div>
+      </div>
+    </div>
+
+    <div class="card hist" id="histCard" style="margin-top:14px">
+      <h2><span class="dot"></span> Rendez-vous récents</h2>
+      <div id="histBody">
+        <div class="hist-empty">Aucun rendez-vous enregistré pour le moment.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ Colonne droite : carte ============ -->
+  <section class="card map-card">
+    <div class="map-head">
+      <h2><span class="dot"></span> Carte de répartition</h2>
+      <div class="legend">
+        <span><i style="background:var(--dijon)"></i>Agence Dijon</span>
+        <span><i style="background:var(--quetigny)"></i>Agence Quetigny</span>
+        <span><i style="background:#334155"></i>Rendez-vous</span>
+      </div>
+    </div>
+    <div id="map"></div>
+  </section>
+
+</div>
+
+<footer class="appfoot">
+  Données cartographiques © OpenStreetMap · Géocodage : Nominatim · Itinéraire voiture : TomTom (trafic temps réel) / OSRM (secours).
+  Outil de répartition interne LAFORET Immobilier — version 1.1. Les durées tiennent compte du trafic si une clé TomTom est configurée.
+</footer>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+/* ============================================================
+   CONFIGURATION
+   ============================================================ */
+const AGENCIES = [
+  {
+    id:'dijon',
+    name:'Agence de Dijon',
+    short:'Dijon',
+    address:'23 rue Monge, 21000 Dijon',
+    lat:47.32415, lon:5.03890,
+    modes:['voiture','velo','pied'],
+    color:'#1e63d8'
+  },
+  {
+    id:'quetigny',
+    name:'Agence de Quetigny',
+    short:'Quetigny',
+    address:'8 place Centrale, 21800 Quetigny',
+    lat:47.31193, lon:5.10755,
+    modes:['voiture','pied'],
+    color:'#d97706'
+  }
+];
+
+const MODES = {
+  voiture:{ label:'Voiture', speed:34, detour:1.40, ico:'🚗' }, // km/h urbain moyen
+  velo:   { label:'Vélo',     speed:15, detour:1.20, ico:'🚴' },
+  pied:   { label:'À pied',   speed:4.5,detour:1.10, ico:'🚶' }
+};
+
+const APPOINTMENT_TYPES = [
+  'État des lieux d\'entrée',
+  'État des lieux de sortie',
+  'Rendez-vous avec un locataire',
+  'Rendez-vous avec un propriétaire',
+  'Expertise immobilière',
+  'Suivi de chantier',
+  'Visite de logement',
+  'Rendez-vous technique / autre intervention'
+];
+
+const TIE_THRESHOLD_MIN = 1.5;     // écart < 1.5 min => indécis
+const TIE_THRESHOLD_RATIO = 0.10;  // ou < 10% du meilleur => indécis
+
+/* --- TomTom Routing API (trafic temps réel) ---
+   Collez votre clé TomTom ci-dessous pour activer les durées voiture avec
+   trafic temps réel / prédit. Sans clé, l'app bascule sur OSRM (itinéraire
+   réel, sans bouchons). Clé gratuite : 2 500 requêtes/jour.
+   Créez-la sur https://developer.tomtom.com/ puis restreignez-la au domaine
+   GitHub Pages (voir README, section TomTom). */
+const TOMTOM_KEY = 'fcjZBouRmgUxJ7LpvQ1BpIS9UNO6guR5';  // clé TomTom (compte Freemium)
+
+let currentMode = 'optimal';
+let appointmentMarker = null;
+let routeLines = [];           // polylines tracées
+let agencyMarkers = [];
+let currentAppointment = null; // {lat,lon,display,type,reco}
+let map;
+
+/* ============================================================
+   UTILITAIRES
+   ============================================================ */
+function haversine(lat1,lon1,lat2,lon2){
+  const R=6371, toR=x=>x*Math.PI/180;
+  const dLat=toR(lat2-lat1), dLon=toR(lon2-lon1);
+  const a=Math.sin(dLat/2)**2 + Math.cos(toR(lat1))*Math.cos(toR(lat2))*Math.sin(dLon/2)**2;
+  return 2*R*Math.asin(Math.sqrt(a));
+}
+function fmtKm(km){ return km<1 ? Math.round(km*1000)+' m' : km.toFixed(2)+' km'; }
+function fmtMin(m){ m=Math.round(m); if(m<60) return m+' min'; const h=Math.floor(m/60),r=m%60; return r?`${h} h ${r} min`:`${h} h`; }
+function toast(msg){
+  const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show');
+  clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),2600);
+}
+/* Lit l'heure de RDV saisie -> date ISO (UTC) pour TomTom `departAt`,
+   ou null => trafic temps réel « maintenant ». Heures passées > 1h => null. */
+function getDepartAt(){
+  const v=document.getElementById('rdvTime')?.value;
+  if(!v) return null;
+  const d=new Date(v);
+  if(isNaN(d.getTime())) return null;
+  if(d.getTime() < Date.now()-60*60*1000) return null;
+  return d.toISOString();
+}
+function agencyIcon(color){
+  return L.divIcon({
+    className:'', html:
+      `<div style="transform:translate(-50%,-100%);width:30px;height:38px">
+         <svg width="30" height="38" viewBox="0 0 30 38">
+           <path d="M15 0C7 0 1 6 1 14c0 9 14 24 14 24s14-15 14-24C29 6 23 0 15 0z" fill="${color}" stroke="#fff" stroke-width="2"/>
+           <circle cx="15" cy="14" r="5" fill="#fff"/>
+         </svg>
+       </div>`,
+    iconSize:[30,38], iconAnchor:[0,0]
+  });
+}
+function apptIcon(reco){
+  const c = reco==='dijon'?'#1e63d8':reco==='quetigny'?'#d97706':reco==='tie'?'#6b7280':'#334155';
+  return L.divIcon({
+    className:'', html:
+      `<div style="transform:translate(-50%,-50%)">
+        <div style="width:18px;height:18px;border-radius:50%;background:${c};border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)"></div>
+       </div>`,
+    iconSize:[18,18], iconAnchor:[0,0]
+  });
+}
+
+/* ============================================================
+   GÉOCODAGE (Nominatim — gratuit, OpenStreetMap)
+   ============================================================ */
+async function geocode(address){
+  const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(address)}&format=json&limit=1&countrycodes=fr&addressdetails=1`;
+  const res = await fetch(url,{headers:{'Accept-Language':'fr'}});
+  if(!res.ok) throw new Error('Nominatim HTTP '+res.status);
+  const data = await res.json();
+  if(!data[0]) return null;
+  return {
+    lat:parseFloat(data[0].lat),
+    lon:parseFloat(data[0].lon),
+    display:data[0].display_name
+  };
+}
+
+/* ============================================================
+   ROUTE VOITURE — TomTom Routing API (trafic temps réel / prédit)
+   + repli OSRM (sans trafic) si pas de clé ou échec TomTom.
+   ============================================================ */
+async function carRouteTomTom(from,to,departAt){
+  const locs = `${from.lat},${from.lon}:${to.lat},${to.lon}`; // TomTom : lat,lon
+  const params = new URLSearchParams({
+    key: TOMTOM_KEY,
+    routeType:'fastest',
+    traffic:'true',
+    travelMode:'car',
+    computeTravelTimeFor:'all',   // renvoie aussi noTraffic / historic
+    instructionsType:'coded',
+    routeRepresentation:'polyline'
+  });
+  if(departAt) params.set('departAt', departAt);
+  const url = `https://api.tomtom.com/routing/1/calculateRoute/${locs}/json?${params}`;
+  const res = await fetch(url);
+  if(!res.ok) throw new Error('TomTom HTTP '+res.status);
+  const data = await res.json();
+  const rt = data.routes && data.routes[0];
+  if(!rt) throw new Error('TomTom no route');
+  const s = rt.summary;
+  const pts = (rt.legs||[]).flatMap(l=>l.points||[]).map(p=>[p.longitude, p.latitude]);
+  const geometry = pts.length ? { type:'LineString', coordinates:pts } : null;
+  return {
+    distance: s.lengthInMeters/1000,
+    duration: s.travelTimeInSeconds/60,          // durée AVEC trafic (réel ou prédit)
+    delayMin: (s.trafficDelayInSeconds||0)/60,   // retard dû aux bouchons
+    noTrafficMin: (s.noTrafficTravelTimeInSeconds||0)/60,
+    geometry,
+    source:'tomtom',
+    traffic:true
+  };
+}
+async function carRouteOSRM(from,to){
+  const url = `https://router.project-osrm.org/route/v1/driving/${from.lon},${from.lat};${to.lon},${to.lat}?overview=full&geometries=geojson`;
+  const res = await fetch(url);
+  if(!res.ok) throw new Error('OSRM HTTP '+res.status);
+  const data = await res.json();
+  if(data.code!=='Ok'||!data.routes||!data.routes[0]) throw new Error('OSRM no route');
+  const r=data.routes[0];
+  return { distance:r.distance/1000, duration:r.duration/60, geometry:r.geometry, source:'osrm', traffic:false, delayMin:0 };
+}
+async function carRoute(from,to,departAt){
+  if(TOMTOM_KEY){
+    try{ return await carRouteTomTom(from,to,departAt); }
+    catch(e){ console.warn('TomTom failed, repli OSRM :', e.message); }
+  }
+  try{ return await carRouteOSRM(from,to); }
+  catch(e){ console.warn('OSRM failed :', e.message); return null; }
+}
+
+/* ============================================================
+   ESTIMATION TEMPS / DISTANCE PAR MODE
+   ============================================================ */
+function estimateByMode(haversineKm, mode){
+  const m = MODES[mode];
+  const roadKm = haversineKm * m.detour;
+  const timeMin = (roadKm / m.speed) * 60;
+  return { mode, haversineKm, roadKm, timeMin, label:m.label };
+}
+
+/* ============================================================
+   MOTEUR DE RECOMMANDATION
+   ============================================================ */
+async function analyze(addrLatLon, display, type, mode, departAt){
+  // 1) distances & estimations par mode pour chaque agence
+  const perAgency = await Promise.all(AGENCIES.map(async ag=>{
+    const hv = haversine(ag.lat, ag.lon, addrLatLon.lat, addrLatLon.lon);
+    const estims = {};
+    ag.modes.forEach(m=>{ estims[m]=estimateByMode(hv,m); });
+    // itinéraire voiture réel : TomTom (trafic) si clé configurée, sinon OSRM
+    let carReal=null;
+    if(ag.modes.includes('voiture')){
+      carReal = await carRoute({lat:ag.lat,lon:ag.lon}, addrLatLon, departAt);
+      if(carReal){
+        estims.voiture = {
+          mode:'voiture', haversineKm:hv,
+          roadKm:carReal.distance, timeMin:carReal.duration,
+          label:MODES.voiture.label, real:true,
+          source:carReal.source, traffic:carReal.traffic,
+          delayMin:carReal.delayMin||0,
+          geometry:carReal.geometry
+        };
+      }
+    }
+    return { agency:ag, haversineKm:hv, estims, carReal };
+  }));
+
+  // 2) détermine le "temps de comparaison" de chaque agence selon le mode choisi
+  perAgency.forEach(r=>{
+    if(mode==='optimal'){
+      // mode le plus rapide parmi ceux disponibles
+      const arr = r.agency.modes.map(m=>r.estims[m]);
+      r.compare = arr.reduce((a,b)=> b.timeMin<a.timeMin? b:a);
+      r.compareEligible = true;
+    } else if(r.agency.modes.includes(mode)){
+      r.compare = r.estims[mode];
+      r.compareEligible = true;
+    } else {
+      r.compare = null;
+      r.compareEligible = false;
+    }
+  });
+
+  // 3) décision
+  const eligible = perAgency.filter(r=>r.compareEligible);
+  let reco;
+  if(eligible.length===0){
+    reco={type:'error', message:'Aucune agence ne propose ce mode de déplacement.'};
+  } else if(eligible.length===1){
+    reco={type:'single', agency:eligible[0], others:perAgency.filter(r=>!r.compareEligible)};
+  } else {
+    const sorted=[...eligible].sort((a,b)=>a.compare.timeMin-b.compare.timeMin);
+    const diff = sorted[1].compare.timeMin - sorted[0].compare.timeMin;
+    const ratio = diff / Math.max(sorted[0].compare.timeMin,0.001);
+    if(diff < TIE_THRESHOLD_MIN || ratio < TIE_THRESHOLD_RATIO){
+      reco={type:'tie', agencies:sorted, diff};
+    } else {
+      reco={type:'winner', agency:sorted[0], runnerUp:sorted[1], diff};
+    }
+  }
+  return { perAgency, reco, mode };
+}
+
+/* ============================================================
+   RENDU DES RÉSULTATS
+   ============================================================ */
+function recoId(r){
+  if(r.type==='single') return r.agency.agency.id;
+  if(r.type==='winner') return r.agency.agency.id;
+  if(r.type==='tie') return 'tie';
+  return 'error';
+}
+function recoText(r){
+  switch(r.type){
+    case 'winner':{
+      const a=r.agency.agency, ru=r.runnerUp.agency;
+      return {
+        cls:a.id,
+        label:'Agence recommandée',
+        name:a.short,
+        why:`Plus rapide de ${fmtMin(r.diff)} par rapport à ${ru.short} `+
+            `(mode retenu : ${r.agency.compare.label.toLowerCase()}).`
+      };
+    }
+    case 'single':{
+      const a=r.agency.agency;
+      const whyOthers = r.others && r.others.length
+        ? `Seule agence offrant ce mode (${r.agency.compare.label.toLowerCase()}).`
+        : '';
+      return {cls:a.id,label:'Agence retenue',name:a.short,why:whyOthers};
+    }
+    case 'tie':{
+      return {
+        cls:'tie', label:'Indécis — à l\'appréciation',
+        name:r.agencies.map(x=>x.agency.short).join(' / '),
+        why:`Écart estimé inférieur à ${fmtMin(r.diff)} : les deux agences sont `+
+            `équivalentes géographiquement. Décidez selon la charge ou le type de rendez-vous.`
+      };
+    }
+    default:
+      return {cls:'error',label:'Erreur',name:'—',why:r.message||''};
+  }
+}
+
+function renderResults(res){
+  const body=document.getElementById('resultBody');
+  const r=res.reco;
+  const t=recoText(r);
+  const rid=recoId(r);
+
+  let html=`<div class="reco ${t.cls}">
+      <div class="label">${t.label}</div>
+      <div class="name">${t.name}</div>
+      <div class="why">${t.why}</div>
+    </div>`;
+
+  // table comparative
+  if(r.type!=='error'){
+    html+=`<table class="compare"><thead>
+      <tr><th>Agence</th><th>Mode retenu</th><th class="num">Distance</th><th class="num">Durée</th></tr>
+    </thead><tbody>`;
+    res.perAgency.forEach(pa=>{
+      const isBest = (r.type==='winner'||r.type==='single') && pa.agency.id===rid;
+      const eligible = pa.compareEligible;
+      html+=`<tr class="${isBest?'best':''} ${eligible?'':'na'}">
+        <td><span class="swatch" style="background:${pa.agency.color}"></span>${pa.agency.short}${isBest?'<span class="winner-badge">RECOMMANDÉE</span>':''}</td>`;
+      if(eligible){
+        const c=pa.compare;
+        const badge = c.source==='tomtom'
+          ? ` <span class="tbadge">🚦 trafic${c.delayMin>=0.5?` +${fmtMin(c.delayMin)}`:''}</span>`
+          : c.real ? ` <span class="tbadge osrm">itinéraire réel</span>` : '';
+        html+=`<td class="modecell">${MODES[c.mode].ico} ${c.label}${badge}</td>
+               <td class="num">${fmtKm(c.roadKm)}</td>
+               <td class="num">${fmtMin(c.timeMin)}</td>`;
+      } else {
+        html+=`<td class="modecell" style="color:#aaa">— non disponible</td>
+               <td class="num" style="color:#aaa">—</td>
+               <td class="num" style="color:#aaa">—</td>`;
+      }
+      html+=`</tr>`;
+    });
+    html+=`</tbody></table>`;
+
+    // détail tous modes
+    html+=`<details style="margin-top:10px"><summary style="cursor:pointer;font-size:12px;color:var(--lf-muted);font-weight:600">Détail par mode de transport</summary>`;
+    html+=`<table class="compare" style="margin-top:8px"><thead><tr><th>Agence</th><th>Mode</th><th class="num">Distance</th><th class="num">Durée</th></tr></thead><tbody>`;
+    res.perAgency.forEach(pa=>{
+      pa.agency.modes.forEach(m=>{
+        const e=pa.estims[m];
+        if(!e) return;
+        html+=`<tr><td><span class="swatch" style="background:${pa.agency.color}"></span>${pa.agency.short}</td>
+          <td class="modecell">${MODES[m].ico} ${e.label}</td>
+          <td class="num">${fmtKm(e.roadKm)}</td>
+          <td class="num">${fmtMin(e.timeMin)}</td></tr>`;
+      });
+    });
+    html+=`</tbody></table></details>`;
+  }
+
+  body.innerHTML=html;
+}
+
+/* ============================================================
+   CARTE
+   ============================================================ */
+function initMap(){
+  map = L.map('map',{zoomControl:true}).setView([47.3180,5.0730],12);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+    maxZoom:19, attribution:'© OpenStreetMap'
+  }).addTo(map);
+
+  AGENCIES.forEach(ag=>{
+    const m=L.marker([ag.lat,ag.lon],{icon:agencyIcon(ag.color)}).addTo(map);
+    m.bindPopup(`<div class="apop">
+      <div class="aname">${ag.name}</div>
+      <div class="aaddr">${ag.address}</div>
+      <div class="amodes">${ag.modes.map(x=>`<span>${MODES[x].ico} ${MODES[x].label}</span>`).join('')}</div>
+    </div>`);
+    agencyMarkers.push(m);
+  });
+}
+
+function clearMapDynamic(){
+  routeLines.forEach(l=>map.removeLayer(l));
+  routeLines=[];
+  if(appointmentMarker){ map.removeLayer(appointmentMarker); appointmentMarker=null; }
+}
+
+function updateMap(coord, res, display){
+  clearMapDynamic();
+  const rid=recoId(res.reco);
+  appointmentMarker = L.marker([coord.lat,coord.lon],{icon:apptIcon(rid)}).addTo(map);
+
+  // popup rendez-vous
+  const r=res.reco;
+  let rows='';
+  res.perAgency.forEach(pa=>{
+    if(pa.compareEligible){
+      rows+=`<div class="prow"><span>${pa.agency.short}</span><b>${fmtMin(pa.compare.timeMin)} (${pa.compare.label})</b></div>`;
+    } else {
+      rows+=`<div class="prow"><span>${pa.agency.short}</span><b style="color:#aaa">mode indisponible</b></div>`;
+    }
+  });
+  const winLabel = r.type==='winner'||r.type==='single' ? `Recommandée : ${pa_name(r)}` :
+                   r.type==='tie' ? 'Indécis — à l\'appréciation' : '—';
+  appointmentMarker.bindPopup(`<div class="popup">
+    <div class="ptitle">${display.split(',').slice(0,2).join(',')}</div>
+    <div class="ptype">${currentAppointment?currentAppointment.type:''}</div>
+    ${rows}
+    <div class="pwin">${winLabel}</div>
+  </div>`);
+
+  // tracés : route voiture réelle si dispo, sinon ligne droite
+  res.perAgency.forEach(pa=>{
+    const isReco = pa.agency.id===rid;
+    const car = pa.estims.voiture;
+    let line;
+    if(car && car.geometry){
+      const coords = car.geometry.coordinates.map(c=>[c[1],c[0]]);
+      line = L.polyline(coords,{
+        color:pa.agency.color, weight:isReco?5:3, opacity:isReco?0.9:0.5,
+        dashArray:isReco?null:'6,8'
+      }).addTo(map);
+    } else {
+      line = L.polyline([[pa.agency.lat,pa.agency.lon],[coord.lat,coord.lon]],{
+        color:pa.agency.color, weight:isReco?4:2, opacity:isReco?0.85:0.45,
+        dashArray:'6,8'
+      }).addTo(map);
+    }
+    // étiquette distance au milieu
+    const mid = line.getLatLngs()[Math.floor(line.getLatLngs().length/2)];
+    L.tooltip({permanent:false,direction:'top',className:'disttip'})
+      .setContent(`${pa.agency.short} · ${pa.compareEligible?fmtMin(pa.compare.timeMin):'N/A'}`)
+      .setLatLng(mid).addTo(map);
+    routeLines.push(line);
+    // tooltip permanent stocké pour nettoyage : on l'ajoute à routeLines via layer
+  });
+
+  // ajuste la vue
+  const bounds=L.latLngBounds([coord]).extend(AGENCIES.map(a=>[a.lat,a.lon]));
+  map.fitBounds(bounds,{padding:[40,40]});
+}
+function pa_name(r){
+  if(r.type==='winner') return r.agency.agency.short;
+  if(r.type==='single') return r.agency.agency.short;
+  return r.agencies? r.agencies.map(x=>x.agency.short).join(' / ') : '';
+}
+
+/* ============================================================
+   HISTORIQUE (localStorage)
+   ============================================================ */
+const HKEY='laforet_rdvs';
+function loadHist(){ try{ return JSON.parse(localStorage.getItem(HKEY)||'[]'); }catch(e){ return []; } }
+function saveHist(h){ try{ localStorage.setItem(HKEY, JSON.stringify(h.slice(0,12))); }catch(e){ /* localStorage indisponible (ouverture en file:// sur certains navigateurs) — historique non persisté, l'analyse reste fonctionnelle. */ } }
+function addHist(item){
+  const h=loadHist();
+  // éviter doublon même adresse
+  const filtered=h.filter(x=>x.display!==item.display);
+  filtered.unshift(item);
+  saveHist(filtered);
+  renderHist();
+}
+function renderHist(){
+  const body=document.getElementById('histBody');
+  const h=loadHist();
+  if(!h.length){ body.innerHTML=`<div class="hist-empty">Aucun rendez-vous enregistré pour le moment.</div>`; return; }
+  body.innerHTML = h.map((it,i)=>`
+    <div class="hist-item" data-i="${i}">
+      <span class="haddr">${it.display.split(',').slice(0,2).join(',')}</span>
+      <span class="htag ${it.reco}">${it.reco==='tie'?'Indécis':it.reco==='error'?'Erreur':it.reco==='dijon'?'Dijon':'Quetigny'}</span>
+    </div>`).join('');
+  body.querySelectorAll('.hist-item').forEach(el=>{
+    el.onclick=()=>{
+      const it=h[parseInt(el.dataset.i)];
+      if(it){
+        document.getElementById('addr').value=it.display;
+        document.getElementById('type').value=it.type;
+        reRunFromHistory(it);
+      }
+    };
+  });
+}
+async function reRunFromHistory(it){
+  try{
+    const departAt = it.departAt!==undefined ? it.departAt : getDepartAt();
+    const res=await analyze({lat:it.lat,lon:it.lon}, it.display, it.type, currentMode, departAt);
+    renderResults(res);
+    updateMap({lat:it.lat,lon:it.lon}, res, it.display);
+  }catch(e){ toast('Erreur lors du rechargement.'); }
+}
+
+/* ============================================================
+   FLUX PRINCIPAL
+   ============================================================ */
+async function runAnalysis(){
+  const addr=document.getElementById('addr').value.trim();
+  const type=document.getElementById('type').value;
+  if(!addr){ toast('Veuillez saisir une adresse.'); return; }
+  const btn=document.getElementById('goBtn');
+  btn.disabled=true; btn.innerHTML=`<span class="spinner"></span>Analyse…`;
+
+  try{
+    const coord=await geocode(addr);
+    if(!coord){ toast('Adresse introuvable. Affinez la saisie (rue, code postal, ville).'); return; }
+
+    const departAt=getDepartAt();
+    const res=await analyze(coord, coord.display, type, currentMode, departAt);
+    currentAppointment={lat:coord.lat,lon:coord.lon,display:coord.display,type,departAt,reco:recoId(res.reco)};
+
+    renderResults(res);
+    updateMap(coord, res, coord.display);
+
+    addHist(currentAppointment);
+    toast('Analyse terminée.');
+  }catch(e){
+    console.error(e);
+    toast('Erreur : '+(e.message||'inconnue')+'. Réessayez.');
+  }finally{
+    btn.disabled=false; btn.textContent='Analyser';
+  }
+}
+
+/* ============================================================
+   INIT
+   ============================================================ */
+function initUI(){
+  const sel=document.getElementById('type');
+  APPOINTMENT_TYPES.forEach(t=>{
+    const o=document.createElement('option'); o.value=t; o.textContent=t; sel.appendChild(o);
+  });
+
+  const pills=document.querySelectorAll('#modePills button');
+  const hints={
+    optimal:'« Optimal » compare le mode le plus rapide disponible pour chaque agence.',
+    voiture:'Compare les deux agences en voiture (itinéraire réel ; trafic temps réel via TomTom si clé configurée).',
+    velo:'Compare en vélo — seul Dijon propose ce mode ; Quetigny est signalé indisponible.',
+    pied:'Compare les deux agences à pied (mode commun).'
+  };
+  pills.forEach(p=>p.onclick=()=>{
+    pills.forEach(x=>x.classList.remove('active'));
+    p.classList.add('active');
+    currentMode=p.dataset.mode;
+    document.getElementById('modeHint').textContent=hints[currentMode];
+    if(currentAppointment){
+      // recalcul avec nouveau mode
+      reRunFromHistory(currentAppointment);
+    }
+  });
+
+  document.getElementById('goBtn').onclick=runAnalysis;
+  document.getElementById('addr').addEventListener('keydown',e=>{
+    if(e.key==='Enter'){ e.preventDefault(); runAnalysis(); }
+  });
+
+  initMap();
+  renderHist();
+}
+
+document.addEventListener('DOMContentLoaded', initUI);
+</script>
+</body>
+</html>
